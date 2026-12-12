@@ -9,6 +9,8 @@
 - Якщо ping недоступний — HTTPS-перевірка (`clients3.google.com/generate_204`,
   фолбек `cloudflare.com/cdn-cgi/trace`) із виміром затримки.
 - Показує **«Онлайн (ping|HTTP): N мс»** або **«Офлайн — немає доступу»**.
+- Кнопка **«Показати IP та провайдера»** — визначає зовнішній IP та назву
+  інтернет-провайдера (ISP): `ipinfo.io` із фолбеком на `ipwho.is`.
 
 ## Вимоги для збірки
 
@@ -38,4 +40,4 @@ adb install -r app-debug.apk
 - package: `com.xsilofon.apkmobb`
 - minSdk: 24
 - targetSdk: 34
-- version: 1.0.0
+- version: 1.0.1

@@ -6,6 +6,7 @@ import android.widget.Button
 import android.widget.TextView
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONObject
 
 class MainActivity : Activity() {
 
@@ -15,6 +16,8 @@ class MainActivity : Activity() {
 
         val button = findViewById<Button>(R.id.checkButton)
         val result = findViewById<TextView>(R.id.resultText)
+        val ipButton = findViewById<Button>(R.id.ipButton)
+        val ipText = findViewById<TextView>(R.id.ipText)
 
         button.setOnClickListener {
             button.isEnabled = false
@@ -24,6 +27,18 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     result.text = text
                     button.isEnabled = true
+                }
+            }.start()
+        }
+
+        ipButton.setOnClickListener {
+            ipButton.isEnabled = false
+            ipText.text = "Визначення…"
+            Thread {
+                val text = lookupIpAndProvider()
+                runOnUiThread {
+                    ipText.text = text
+                    ipButton.isEnabled = true
                 }
             }.start()
         }
@@ -58,6 +73,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun httpGet(urlStr: String): String? {
+        return try {
+            val conn = URL(urlStr).openConnection() as HttpURLConnection
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.requestMethod = "GET"
+            conn.setRequestProperty("User-Agent", "APK_mobb/1.0.1")
+            val code = conn.responseCode
+            if (code in 200..299) {
+                val body = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                body
+            } else {
+                conn.disconnect()
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun checkInternet(): String {
         val ping = pingHost("8.8.8.8") ?: pingHost("1.1.1.1")
         if (ping != null) return "Онлайн (ping): $ping мс"
@@ -67,5 +103,44 @@ class MainActivity : Activity() {
         if (http != null) return "Онлайн (HTTP): $http мс"
 
         return "Офлайн — немає доступу до інтернету"
+    }
+
+    private fun lookupIpAndProvider(): String {
+        var ip: String? = null
+        var isp: String? = null
+
+        val body1 = httpGet("https://ipinfo.io/json")
+        if (body1 != null) {
+            try {
+                val o = JSONObject(body1)
+                ip = o.optString("ip", "").ifBlank { null }
+                isp = o.optString("org", "").ifBlank { null }
+            } catch (e: Exception) {
+            }
+        }
+
+        if (ip == null || isp == null) {
+            val body2 = httpGet("https://ipwho.is/")
+            if (body2 != null) {
+                try {
+                    val o = JSONObject(body2)
+                    if (o.optBoolean("success", true)) {
+                        if (ip == null) ip = o.optString("ip", "").ifBlank { null }
+                        if (isp == null) {
+                            val conn = o.optJSONObject("connection")
+                            isp = conn?.optString("isp", "")?.ifBlank { null }
+                                ?: conn?.optString("org", "")?.ifBlank { null }
+                        }
+                    }
+                } catch (e: Exception) {
+                }
+            }
+        }
+
+        if (ip == null && isp == null) {
+            return "Не вдалося визначити IP/провайдера"
+        }
+
+        return "IP: ${ip ?: "?"}\nПровайдер: ${isp ?: "?"}"
     }
 }
